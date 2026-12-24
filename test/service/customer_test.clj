@@ -76,7 +76,18 @@
                                                     :body "{\"name\": \"Invalid\", \"type\": \"alien\"}")]
         (is (= 400 status))
         (is (= "application/json" (get headers "Content-Type")))
-        (is (match? {:type string? :message string?}
+        (is (match? {:type "bad-request" :message "Invalid request payload"}
+                    (json/read-str body :key-fn keyword)))
+        (is (= 3 (count (helpers.kafka-producer/produced-messages sut))))))
+
+    (testing "When send a payload missing required fields"
+      (let [{:keys [status headers body]} (request! :post
+                                                    (url-for :customers-create)
+                                                    sut
+                                                    :body "{}")]
+        (is (= 400 status))
+        (is (= "application/json" (get headers "Content-Type")))
+        (is (match? {:type "bad-request" :message "Invalid request payload"}
                     (json/read-str body :key-fn keyword)))
         (is (= 3 (count (helpers.kafka-producer/produced-messages sut))))))
 

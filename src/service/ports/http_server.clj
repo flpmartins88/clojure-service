@@ -1,6 +1,8 @@
 (ns service.ports.http-server
   (:require [service.adapters.customer :as adapters.customer]
-            [service.controllers.customer :as controllers.customer]))
+            [service.controllers.customer :as controllers.customer]
+            [service.system.interceptors.schema :as interceptors.schema]
+            [service.wire.customer :as wire.customer]))
 
 (defn status
   [_request]
@@ -8,14 +10,12 @@
    :body   "OK"})
 
 (defn create-customer!
-  [{body                       :json-params
-    edn-body                   :edn-params
+  [{payload                    :validated-body
     {:keys [datomic producer]} :components}]
-  (let [payload (or body edn-body)]
-    {:status 201
-     :body   (-> payload
-                 adapters.customer/wire->new-customer
-                 (controllers.customer/add! {:datomic datomic :producer producer}))}))
+  {:status 201
+   :body   (-> payload
+               adapters.customer/wire->new-customer
+               (controllers.customer/add! {:datomic datomic :producer producer}))})
 
 (defn customer-by-id!
   [{{customer-id :id} :path-params
@@ -34,7 +34,8 @@
 
 (def customer-routes
   #{["/customers"
-     :post create-customer!
+     :post [(interceptors.schema/validate-body wire.customer/NewCustomer)
+            create-customer!]
      :route-name :customers-create]
     ["/customers"
      :get all-customers!
