@@ -53,30 +53,23 @@
    :body   (controllers.order/find-by-customer customer-id {:datomic datomic})})
 
 (defn order-by-id!
-  [{{order-id :id}             :path-params
-    {customer-id :customer/id} :customer
-    {datomic :datomic}         :components}]
-  (let [parsed-id (parse-uuid-param! order-id "Invalid order id")]
-    {:status 200
-     :body   (controllers.order/find-by-id! parsed-id customer-id {:datomic datomic})}))
+  [{order :order}]
+  {:status 200
+   :body   order})
 
 (defn add-order-item!
-  [{{order-id :id}             :path-params
-    {customer-id :customer/id} :customer
-    payload                    :validated-body
-    {datomic :datomic}         :components}]
-  (let [parsed-id (parse-uuid-param! order-id "Invalid order id")
-        new-item  (adapters.item/wire->new-item payload parsed-id)]
+  [{order              :order
+    payload            :validated-body
+    {datomic :datomic} :components}]
+  (let [new-item (adapters.item/wire->new-item payload (:order/id order))]
     {:status 201
-     :body   (controllers.order/add-item! parsed-id customer-id new-item {:datomic datomic})}))
+     :body   (controllers.order/add-item! order new-item {:datomic datomic})}))
 
 (defn finalize-order!
-  [{{order-id :id}             :path-params
-    {customer-id :customer/id} :customer
+  [{order                      :order
     {:keys [datomic producer]} :components}]
-  (let [parsed-id (parse-uuid-param! order-id "Invalid order id")]
-    {:status 200
-     :body   (controllers.order/finalize! parsed-id customer-id {:datomic datomic :producer producer})}))
+  {:status 200
+   :body   (controllers.order/finalize! order {:datomic datomic :producer producer})})
 
 (def customer-routes
   #{["/customers"
@@ -98,15 +91,20 @@
      :get [interceptors.auth/require-customer all-orders!]
      :route-name :orders-get]
     ["/orders/:id"
-     :get [interceptors.auth/require-customer order-by-id!]
+     :get [interceptors.auth/require-customer
+           interceptors.auth/require-order-owner
+           order-by-id!]
      :route-name :get-order-by-id]
     ["/orders/:id/items"
      :post [interceptors.auth/require-customer
+            interceptors.auth/require-order-owner
             (interceptors.schema/validate-body wire.item/NewItem)
             add-order-item!]
      :route-name :orders-add-item]
     ["/orders/:id/finalize"
-     :post [interceptors.auth/require-customer finalize-order!]
+     :post [interceptors.auth/require-customer
+            interceptors.auth/require-order-owner
+            finalize-order!]
      :route-name :orders-finalize]})
 
 (def default-routes

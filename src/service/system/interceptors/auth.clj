@@ -2,7 +2,9 @@
   (:require [clojure.string :as str]
             [datomic.client.api :as d]
             [io.pedestal.interceptor :as interceptor]
-            [service.db.datomic.customer :as datomic.customer]))
+            [service.db.datomic.customer :as datomic.customer]
+            [service.db.datomic.order :as datomic.order]
+            [service.logic.order :as logic.order]))
 
 (def require-customer
   (interceptor/interceptor
@@ -23,3 +25,23 @@
                     (throw (ex-info "Customer not found"
                                     {:type        :unauthorized
                                      :customer-id customer-id}))))))}))
+
+(def require-order-owner
+  (interceptor/interceptor
+    {:name  ::require-order-owner
+     :enter (fn [context]
+              (let [raw-order-id (get-in context [:request :path-params :id])
+                    customer-id  (get-in context [:request :customer :customer/id])
+                    datomic      (get-in context [:request :components :datomic])
+                    order-id     (parse-uuid raw-order-id)]
+                (when-not order-id
+                  (throw (ex-info "Invalid order id"
+                                  {:type :bad-request
+                                   :id   raw-order-id})))
+                (if-let [order (datomic.order/find-by-id order-id (d/db datomic))]
+                  (do
+                    (logic.order/ensure-owner! order customer-id)
+                    (assoc-in context [:request :order] order))
+                  (throw (ex-info "Order not found"
+                                  {:type     :not-found
+                                   :order/id order-id})))))}))

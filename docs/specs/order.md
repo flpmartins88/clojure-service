@@ -28,6 +28,11 @@ Como o serviço ainda não possui autenticação JWT/OAuth, a identificação do
   - Consulta o customer no Datomic (`datomic.customer/find-by-id`).
   - Se válido, injeta o customer em `[:request :customer]` para os handlers/controllers seguintes.
 
+- **Interceptor de propriedade:** `service.system.interceptors.auth/require-order-owner`
+  - Executado nas rotas que recebem `:id` (`/orders/:id`, `/orders/:id/items`, `/orders/:id/finalize`).
+  - Valida o UUID do `:id`, busca a order no Datomic (`404` se inexistente) e valida propriedade via `service.logic.order/ensure-owner!` (`403` se pertencer a outro customer).
+  - Se válido, injeta a order em `[:request :order]` para os handlers/controllers seguintes.
+
 ### Mapeamento de erros no `error-interceptor`
 Adicionar dois novos mapeamentos em `service.system.interceptors.error/type->status`:
 - `:unauthorized` → **`401 Unauthorized`**
@@ -165,15 +170,15 @@ O adapter `service.adapters.item/wire->new-item` permanece simples e puro, conve
 Todas as rotas utilizam os interceptors globais já existentes:
 `route-log-interceptor` → `coerce-body` → `negotiate-content` → `error-interceptor` → `body-params` → `db-interceptor` → `kafka-producer-interceptor`.
 
-E o interceptor de rota `auth/require-customer` (com `validate-body` adicional em `POST /orders/:id/items`).
+E os interceptors de rota `auth/require-customer`, `auth/require-order-owner` (nas rotas com `:id`) e `validate-body` (em `POST /orders/:id/items`).
 
 | Método | Rota | Interceptors extras | Request Body | Sucesso | Erros possíveis |
 |---|---|---|---|---|---|
 | `POST` | `/orders` | `require-customer` | *(vazio)* | `201` — `Order` (`status: creating`, `items: []`) | `400`, `401`, `406` |
 | `GET` | `/orders` | `require-customer` | — | `200` — `[Order]` (somente do customer) | `400`, `401`, `406` |
-| `GET` | `/orders/:id` | `require-customer` | — | `200` — `Order` | `400`, `401`, `403`, `404`, `406` |
-| `POST` | `/orders/:id/items` | `require-customer`, `(validate-body wire.item/NewItem)` | `{:name :quantity :price}` | `201` — `Item` criado *(ver ponto em aberto #4)* | `400`, `401`, `403`, `404`, `406`, `409` |
-| `POST` | `/orders/:id/finalize` | `require-customer` | *(vazio)* | `200` — `Order` (`status: requested`) | `400`, `401`, `403`, `404`, `406`, `409` |
+| `GET` | `/orders/:id` | `require-customer`, `require-order-owner` | — | `200` — `Order` | `400`, `401`, `403`, `404`, `406` |
+| `POST` | `/orders/:id/items` | `require-customer`, `require-order-owner`, `(validate-body wire.item/NewItem)` | `{:name :quantity :price}` | `201` — `Item` criado | `400`, `401`, `403`, `404`, `406`, `409` |
+| `POST` | `/orders/:id/finalize` | `require-customer`, `require-order-owner` | *(vazio)* | `200` — `Order` (`status: requested`) | `400`, `401`, `403`, `404`, `406`, `409` |
 
 ### Exemplos de payload
 
