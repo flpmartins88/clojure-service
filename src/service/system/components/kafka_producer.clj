@@ -23,12 +23,14 @@
   [producer]
   component/Lifecycle
   (start [this]
-    (when (not producer)
+    (if producer
+      this
       (let [local-producer (org.apache.kafka.clients.producer.KafkaProducer. ^Map producer-configs)]
         (assoc this :producer local-producer))))
 
   (stop [this]
-    (.close (:producer this))
+    (when producer
+      (.close producer))
     (assoc this :producer nil))
 
   protocols.kafka-producer/KafkaProducer

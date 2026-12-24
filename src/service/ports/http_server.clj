@@ -1,6 +1,5 @@
 (ns service.ports.http-server
-  (:require [io.pedestal.http.body-params :as http.body-params]
-            [service.adapters.customer :as adapters.customer]
+  (:require [service.adapters.customer :as adapters.customer]
             [service.controllers.customer :as controllers.customer]))
 
 (defn status
@@ -10,35 +9,38 @@
 
 (defn create-customer!
   [{body                       :json-params
+    edn-body                   :edn-params
     {:keys [datomic producer]} :components}]
-  {:status 201
-   :body   (-> body
-               adapters.customer/wire->new-customer
-               (controllers.customer/add! {:datomic datomic :producer producer}))})
+  (let [payload (or body edn-body)]
+    {:status 201
+     :body   (-> payload
+                 adapters.customer/wire->new-customer
+                 (controllers.customer/add! {:datomic datomic :producer producer}))}))
 
 (defn customer-by-id!
   [{{customer-id :id} :path-params
-    {datomic :datomic producer :producer} :components}]
-  {:status 200
-   :body   (controllers.customer/find-by-id! (parse-uuid customer-id) {:datomic datomic :producer producer})})
+    {datomic :datomic} :components}]
+  (if-let [parsed-id (parse-uuid customer-id)]
+    {:status 200
+     :body   (controllers.customer/find-by-id! parsed-id {:datomic datomic})}
+    (throw (ex-info "Invalid customer id"
+                    {:type :bad-request
+                     :id   customer-id}))))
 
 (defn all-customers!
   [{{datomic :datomic} :components}]
   {:status 200
    :body   (controllers.customer/find-all {:datomic datomic})})
 
-(def common-interceptors
-  [(http.body-params/body-params)])
-
 (def customer-routes
   #{["/customers"
-     :post (conj common-interceptors create-customer!)
+     :post create-customer!
      :route-name :customers-create]
     ["/customers"
-     :get (conj common-interceptors all-customers!)
+     :get all-customers!
      :route-name :customers-get]
     ["/customers/:id"
-     :get (conj common-interceptors customer-by-id!)
+     :get customer-by-id!
      :route-name :get-customer-by-id]})
 
 (def default-routes

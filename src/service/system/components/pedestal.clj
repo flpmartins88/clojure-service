@@ -34,5 +34,5 @@
     (assoc this :service nil)))
 
 (defn new-pedestal
-  [env]
-  (map->Pedestal {:env env}))
+  []
+  (map->Pedestal {}))

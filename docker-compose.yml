@@ -81,11 +81,11 @@ services:
 
         kafka-topics --create --if-not-exists \
                      --bootstrap-server kafka-broker:29092 --partitions 1 --replication-factor 1 \
-                     --topic customers 
+                     --topic CUSTOMERS 
       
         kafka-topics --create --if-not-exists \
                      --bootstrap-server kafka-broker:29092 --partitions 1 --replication-factor 1 \
-                     --topic test-topic-001 
+                     --topic TEST-TOPIC-001 
       "
     environment:
       KAFKA_BROKER_ID: ignored
