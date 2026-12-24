@@ -7,6 +7,8 @@
   {:bad-request       400
    :invalid-input     400
    :schema.core/error 400
+   :unauthorized      401
+   :forbidden         403
    :not-found         404
    :conflict          409})
 

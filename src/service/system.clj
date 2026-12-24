@@ -6,6 +6,7 @@
             [service.system.components.interceptors :as components.interceptors]
             [service.routes]
             [service.db.datomic.schemas :as datomic.schemas]
+            [service.system.components.kafka-consumer :as components.kafka-consumer]
             [service.system.components.kafka-producer :as components.kafka-producer]))
 
 (def database-schemas
@@ -24,6 +25,7 @@
                        ::http/join?  false}
 
     :kafka-producer   (components.kafka-producer/new-kafka-producer)
+    :kafka-consumer   (component/using (components.kafka-consumer/new-kafka-consumer) [:environment])
 
     :pedestal         (component/using (components.pedestal/new-pedestal) [:service-map :interceptors])
     :datomic          (component/using (components.datomic/new-datomic) [:environment :database-schemas])
