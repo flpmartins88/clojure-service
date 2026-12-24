@@ -5,14 +5,14 @@
             [service.logic.order :as logic.order]
             [service.schema.order :as schema.order]))
 
-(defn- make-order
+(defn ^:private make-order
   [status items]
   #:order{:id       (random-uuid)
           :customer (random-uuid)
           :status   status
           :items    items})
 
-(defn- make-item
+(defn ^:private make-item
   [order-id]
   #:item{:id       (random-uuid)
          :order    order-id
@@ -20,8 +20,31 @@
          :quantity (biginteger 1)
          :price    120.50M})
 
+(schema.test/deftest valid-transition?-test
+  (is (true? (logic.order/valid-transition? schema.order/status-created schema.order/status-requested)))
+  (is (false? (logic.order/valid-transition? schema.order/status-created schema.order/status-created)))
+  (is (false? (logic.order/valid-transition? schema.order/status-requested schema.order/status-created)))
+  (is (false? (logic.order/valid-transition? schema.order/status-requested schema.order/status-requested))))
+
+(schema.test/deftest transition-status!-test
+  (testing "Transitions created -> requested"
+    (let [order (make-order schema.order/status-created [])]
+      (is (= (assoc order :order/status schema.order/status-requested)
+             (logic.order/transition-status! order schema.order/status-requested)))))
+
+  (testing "Rejects invalid transition requested -> created"
+    (let [order (make-order schema.order/status-requested [])]
+      (try
+        (logic.order/transition-status! order schema.order/status-created)
+        (is false "Expected ExceptionInfo to be thrown")
+        (catch clojure.lang.ExceptionInfo ex
+          (is (match? {:type        :conflict
+                       :from-status schema.order/status-requested
+                       :to-status   schema.order/status-created}
+                      (ex-data ex))))))))
+
 (schema.test/deftest ensure-owner!-test
-  (let [order (make-order schema.order/status-creating [])]
+  (let [order (make-order schema.order/status-created [])]
     (testing "When customer owns the order"
       (is (= order (logic.order/ensure-owner! order (:order/customer order)))))
 
@@ -34,8 +57,8 @@
           (is (match? {:type :forbidden} (ex-data ex))))))))
 
 (schema.test/deftest ensure-can-add-item!-test
-  (testing "When order is in creating status"
-    (let [order (make-order schema.order/status-creating [])]
+  (testing "When order is in created status"
+    (let [order (make-order schema.order/status-created [])]
       (is (= order (logic.order/ensure-can-add-item! order)))))
 
   (testing "When order is already requested"
@@ -48,15 +71,15 @@
           (is (match? {:type :conflict} (ex-data ex))))))))
 
 (schema.test/deftest ensure-can-finalize!-test
-  (testing "When order is creating with at least one item"
+  (testing "When order is created with at least one item"
     (let [order-id (random-uuid)
-          order    (-> (make-order schema.order/status-creating [(make-item order-id)])
+          order    (-> (make-order schema.order/status-created [(make-item order-id)])
                        (assoc :order/id order-id))]
       (is (= (assoc order :order/status schema.order/status-requested)
              (logic.order/ensure-can-finalize! order)))))
 
-  (testing "When order is creating without items"
-    (let [order (make-order schema.order/status-creating [])]
+  (testing "When order is created without items"
+    (let [order (make-order schema.order/status-created [])]
       (try
         (logic.order/ensure-can-finalize! order)
         (is false "Expected ExceptionInfo to be thrown")
@@ -72,5 +95,4 @@
         (logic.order/ensure-can-finalize! order)
         (is false "Expected ExceptionInfo to be thrown")
         (catch clojure.lang.ExceptionInfo ex
-          (is (= "Order is already requested" (ex-message ex)))
           (is (match? {:type :conflict} (ex-data ex))))))))

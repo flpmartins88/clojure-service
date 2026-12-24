@@ -4,7 +4,7 @@
             [datomic.client.api :as d]
             [service.system.types :as types]))
 
-(defn- format-customer [customer]
+(defn ^:private format-customer [customer]
   (-> customer
       (assoc :customer/type (get-in customer [:customer/type :db/ident]))
       (dissoc :db/id)))

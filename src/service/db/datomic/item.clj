@@ -11,7 +11,7 @@
    :item/quantity
    :item/price])
 
-(defn- format-item [item]
+(defn ^:private format-item [item]
   (-> item
       (update :item/order :order/id)
       (dissoc :db/id)))

@@ -2,14 +2,14 @@
   (:require [schema.core :as s]
             [service.schema.item :as schema.item]))
 
-(def status-creating
-  :order.status/creating)
+(def status-created
+  :order.status/created)
 
 (def status-requested
   :order.status/requested)
 
 (def order-status
-  #{status-creating
+  #{status-created
     status-requested})
 
 (s/defschema OrderStatus

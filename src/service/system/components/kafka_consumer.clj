@@ -16,7 +16,7 @@
    ConsumerConfig/GROUP_ID_CONFIG                 "orders-service-consumer"
    ConsumerConfig/AUTO_OFFSET_RESET_CONFIG        "earliest"})
 
-(defn- start-poll-loop!
+(defn ^:private start-poll-loop!
   [consumer ^AtomicBoolean running?]
   (doto (Thread. ^Runnable
                  (fn []

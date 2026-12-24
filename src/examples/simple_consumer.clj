@@ -11,7 +11,7 @@
    ConsumerConfig/GROUP_ID_CONFIG                 "grupo-clojure-001"
    ConsumerConfig/AUTO_OFFSET_RESET_CONFIG        "earliest"})
 
-(defn- consumer-record [record]
+(defn ^:private consumer-record [record]
   (println "Consumed event:" (.value record)
            "Key:" (.key record)
            "Partition:" (.partition record)

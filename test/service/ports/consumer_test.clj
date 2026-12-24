@@ -23,7 +23,7 @@
 
   (testing "Ignores events with other statuses"
     (is (nil? (ports.consumer/handle-order-event! {:order/id     (random-uuid)
-                                                   :order/status :order.status/creating}))))
+                                                   :order/status :order.status/created}))))
 
   (testing "Ignores nil or non-map payloads"
     (is (nil? (ports.consumer/handle-order-event! nil)))

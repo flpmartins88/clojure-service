@@ -6,7 +6,7 @@
   [{:keys [env]}]
   (= :test env))
 
-(defn- add-interceptors
+(defn ^:private add-interceptors
   "Helper to add interceptors to interceptor list of pedestal
 
   Receives a pedestal's service map with default-interceptors set and add common interceptors

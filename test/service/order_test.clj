@@ -9,14 +9,14 @@
             [service.helpers.commons :refer :all]
             [service.helpers.kafka-producer :as helpers.kafka-producer]))
 
-(defn- seed-customer! [datomic name]
+(defn ^:private seed-customer! [datomic name]
   (let [customer #:customer{:id   (random-uuid)
                             :name name
                             :type :customer.type/person}]
     (d/transact datomic {:tx-data [customer]})
     customer))
 
-(defn- order-url [route-name order-id]
+(defn ^:private order-url [route-name order-id]
   (str/replace (url-for route-name) ":id" (str order-id)))
 
 (schema.test/deftest order-lifecycle-test
@@ -28,7 +28,7 @@
             headers-b  {"customer-id" (str (:customer/id customer-b))}
             order-id   (atom nil)]
 
-        (testing "Creating an order starts in creating status with empty items and no Kafka event"
+        (testing "Creating an order starts in created status with empty items and emits ORDERS event"
           (let [{:keys [status headers body]} (request! :post
                                                         (url-for :orders-create)
                                                         sut
@@ -38,11 +38,15 @@
             (is (= "application/edn" (get headers "Content-Type")))
             (is (match? #:order{:id       uuid?
                                 :customer (:customer/id customer-a)
-                                :status   :order.status/creating
+                                :status   :order.status/created
                                 :items    []}
                         parsed))
-            (is (empty? (helpers.kafka-producer/produced-messages sut)))
-            (reset! order-id (:order/id parsed))))
+            (reset! order-id (:order/id parsed))
+            (is (match? [{:topic "ORDERS"
+                          :key   (str @order-id)
+                          :value {:order/id     @order-id
+                                  :order/status :order.status/created}}]
+                        (helpers.kafka-producer/produced-messages sut)))))
 
         (testing "Cannot finalize an empty order"
           (let [{:keys [status body]} (request! :post
@@ -52,7 +56,7 @@
             (is (= 400 status))
             (is (match? {:type "bad-request" :message "Cannot finalize an empty order"}
                         (json/read-str body :key-fn keyword)))
-            (is (empty? (helpers.kafka-producer/produced-messages sut)))))
+            (is (= 1 (count (helpers.kafka-producer/produced-messages sut))))))
 
         (testing "Rejects invalid item payloads"
           (doseq [bad-body ["{\"name\": \"\", \"quantity\": 1, \"price\": 10}"
@@ -82,7 +86,7 @@
                          :quantity 2
                          :price    350.5}
                         (json/read-str body :key-fn keyword)))
-            (is (empty? (helpers.kafka-producer/produced-messages sut)))))
+            (is (= 1 (count (helpers.kafka-producer/produced-messages sut))))))
 
         (testing "Adding an item in EDN also works"
           (let [{:keys [status headers body]} (request! :post
@@ -145,6 +149,10 @@
             (is (match? [{:topic "ORDERS"
                           :key   (str @order-id)
                           :value {:order/id     @order-id
+                                  :order/status :order.status/created}}
+                         {:topic "ORDERS"
+                          :key   (str @order-id)
+                          :value {:order/id     @order-id
                                   :order/status :order.status/requested}}]
                         (helpers.kafka-producer/produced-messages sut)))))
 
@@ -162,7 +170,7 @@
             (is (match? {:type "conflict"} (json/read-str (:body add-resp) :key-fn keyword)))
             (is (= 409 (:status fin-resp)))
             (is (match? {:type "conflict"} (json/read-str (:body fin-resp) :key-fn keyword)))
-            (is (= 1 (count (helpers.kafka-producer/produced-messages sut))))))))))
+            (is (= 2 (count (helpers.kafka-producer/produced-messages sut))))))))))
 
 (schema.test/deftest order-auth-and-errors-test
   (with-system [sut (new-test-system)]
@@ -191,13 +199,13 @@
             (is (= 401 status))
             (is (match? {:type "unauthorized"} (json/read-str body :key-fn keyword)))))
 
-        (testing "Non-existent order returns 404"
+        (testing "Non-existent order returns 403 from require-owner"
           (let [{:keys [status body]} (request! :get
                                                 (order-url :get-order-by-id (random-uuid))
                                                 sut
                                                 :headers headers)]
-            (is (= 404 status))
-            (is (match? {:type "not-found"} (json/read-str body :key-fn keyword)))))
+            (is (= 403 status))
+            (is (match? {:type "forbidden"} (json/read-str body :key-fn keyword)))))
 
         (testing "Invalid order UUID returns 400"
           (let [{:keys [status body]} (request! :get

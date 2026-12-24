@@ -11,10 +11,19 @@
   (let [customer-id (str (:customer/id customer))]
     (protocols.kafka-producer/produce! producer "CUSTOMERS" customer-id customer)))
 
-(s/defn order-requested
-  [order :- schema.order/Order
-   producer :- types/KafkaProducer]
+(defn ^:private publish-order-event!
+  [order producer]
   (let [order-id (str (:order/id order))
         event    {:order/id     (:order/id order)
                   :order/status (:order/status order)}]
     (protocols.kafka-producer/produce! producer "ORDERS" order-id event)))
+
+(s/defn order-created
+  [order :- schema.order/Order
+   producer :- types/KafkaProducer]
+  (publish-order-event! order producer))
+
+(s/defn order-requested
+  [order :- schema.order/Order
+   producer :- types/KafkaProducer]
+  (publish-order-event! order producer))

@@ -2,7 +2,7 @@
   (:require [io.pedestal.interceptor :as interceptor]
             [schema.core :as s]))
 
-(defn- request-payload [request]
+(defn ^:private request-payload [request]
   (or (:json-params request) (:edn-params request)))
 
 (defn validate-body

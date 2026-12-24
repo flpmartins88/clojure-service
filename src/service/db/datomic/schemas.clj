@@ -43,5 +43,5 @@
    {:db/ident       :order/status
     :db/valueType   :db.type/ref
     :db/cardinality :db.cardinality/one}
-   {:db/ident :order.status/creating}
+   {:db/ident :order.status/created}
    {:db/ident :order.status/requested}])

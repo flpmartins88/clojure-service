@@ -8,11 +8,11 @@
 ## 1. Visão Geral e Objetivo
 
 Permitir que um `Customer` autenticado (identificado na requisição):
-1. Crie um pedido (`Order`) no estado inicial `creating`.
+1. Crie um pedido (`Order`) no estado inicial `created` (emitindo evento no tópico `ORDERS`).
 2. Consulte seus próprios pedidos (`GET /orders` e `GET /orders/:id`).
-3. Adicione itens (`Item`) ao pedido **enquanto** ele estiver no estado `creating`.
-4. Finalize o pedido, mudando o estado de `creating` → `requested`, tornando-o imutável (não aceita mais novos itens nem nova finalização).
-5. Dispare um evento no tópico Kafka **`ORDERS`** contendo o `id` e o `status` do pedido ao transitar para `requested`.
+3. Adicione itens (`Item`) ao pedido **enquanto** ele estiver no estado `created`.
+4. Finalize o pedido, mudando o estado de `created` → `requested` (usando Datomic `:db/cas`), tornando-o imutável (não aceita mais novos itens nem nova finalização).
+5. Dispare um evento no tópico Kafka **`ORDERS`** contendo o `id` e o `status` do pedido ao criar (`created`) e ao transitar para `requested`.
 6. Tenha um **consumidor Kafka** para o tópico **`ORDERS`** que, ao receber um evento com status `requested`, registre uma mensagem no log.
 
 ---
@@ -26,12 +26,12 @@ Como o serviço ainda não possui autenticação JWT/OAuth, a identificação do
   - Extrai o header `customer-id` (case-insensitive no ring/pedestal).
   - Valida existência e formato UUID.
   - Consulta o customer no Datomic (`datomic.customer/find-by-id`).
-  - Se válido, injeta o customer em `[:request :customer]` para os handlers/controllers seguintes.
+  - Se válido, injeta `[:request :customer :id]` com o `customer-id` para os handlers/interceptors seguintes.
 
-- **Interceptor de propriedade:** `service.system.interceptors.auth/require-order-owner`
-  - Executado nas rotas que recebem `:id` (`/orders/:id`, `/orders/:id/items`, `/orders/:id/finalize`).
-  - Valida o UUID do `:id`, busca a order no Datomic (`404` se inexistente) e valida propriedade via `service.logic.order/ensure-owner!` (`403` se pertencer a outro customer).
-  - Se válido, injeta a order em `[:request :order]` para os handlers/controllers seguintes.
+- **Interceptor genérico de propriedade:** `service.system.interceptors.auth/require-owner`
+  - Assinatura: `(require-owner resource-id-extract-fn owner-id-extract-fn validation-fn)`.
+  - Nas rotas de `/orders/:id*`, é instanciado com `extract-order-id`, `extract-customer-id` e `(some? (datomic.order/find-by-customer-id-and-order-id owner-id resource-id db))`.
+  - Se a validação retornar `false`, lança `ex-info` `{:type :forbidden}` (`403`), evitando vazar existência de recursos de outros customers.
 
 ### Mapeamento de erros no `error-interceptor`
 Adicionar dois novos mapeamentos em `service.system.interceptors.error/type->status`:
@@ -56,24 +56,33 @@ Adicionar dois novos mapeamentos em `service.system.interceptors.error/type->sta
 ## 3. Máquina de Estados do `Order`
 
 ### Estados válidos
-- `:order.status/creating` — estado inicial ao criar o pedido; permite adicionar itens e finalizar.
+- `:order.status/created` — estado inicial ao criar o pedido; permite adicionar itens e finalizar.
 - `:order.status/requested` — estado final após finalização; **imutável**.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> creating: POST /orders
-  creating --> creating: POST /orders/:id/items
-  creating --> requested: POST /orders/:id/finalize (com >= 1 item)
+  [*] --> created: POST /orders
+  created --> created: POST /orders/:id/items
+  created --> requested: POST /orders/:id/finalize (com >= 1 item, via :db/cas)
+```
+
+### Transições válidas (`service.logic.order/valid-status-transitions`)
+```clojure
+(def valid-status-transitions
+  {schema.order/status-created   #{schema.order/status-requested}
+   schema.order/status-requested #{}})
 ```
 
 ### Regras de transição (funções puras em `service.logic.order`)
-1. **`can-add-item?` / `ensure-can-add-item!`**
-   - Permitido apenas quando `(= (:order/status order) :order.status/creating)`.
-   - Em `:order.status/requested`: lança `(ex-info "Cannot add items to a requested order" {:type :conflict :order/id ... :order/status ...})` → **`409 Conflict`**.
-2. **`can-finalize?` / `ensure-can-finalize!`**
-   - Se `(:order/status order)` ≠ `:order.status/creating` (ex.: já está em `:order.status/requested`): lança `(ex-info "Order is already requested" {:type :conflict :order/id ... :order/status ...})` → **`409 Conflict`**.
-   - Se `(empty? (:order/items order))`: lança `(ex-info "Cannot finalize an empty order" {:type :bad-request :order/id ...})` → **`400 Bad Request`**.
-   - Se válido: retorna o pedido com `:order/status :order.status/requested`.
+1. **`valid-transition?` / `transition-status!`**
+   - Verifica se a transição está permitida em `valid-status-transitions`; caso contrário lança `:conflict` (`409`).
+2. **`ensure-can-add-item!`**
+   - Permitido apenas quando `(= (:order/status order) :order.status/created)`.
+   - Em `:order.status/requested`: lança `:conflict` (`409`).
+3. **`ensure-can-finalize!`**
+   - Valida a transição para `:order.status/requested` via `transition-status!`.
+   - Se `(empty? (:order/items order))`: lança `:bad-request` (`400`).
+   - Persistência usa `:db/cas` no Datomic em `service.db.datomic.order/update-status!`.
 
 ---
 
@@ -94,7 +103,7 @@ Adicionar `:order/status` e os idents de status em `order-schema`:
    {:db/ident       :order/status
     :db/valueType   :db.type/ref
     :db/cardinality :db.cardinality/one}
-   {:db/ident :order.status/creating}
+   {:db/ident :order.status/created}
    {:db/ident :order.status/requested}])
 ```
 
@@ -109,11 +118,11 @@ O `item-schema` já existente será reutilizado sem alterações:
 
 ```clojure
 ;; service.schema.order
-(def status-creating :order.status/creating)
+(def status-created :order.status/created)
 (def status-requested :order.status/requested)
 
 (def order-status
-  #{status-creating
+  #{status-created
     status-requested})
 
 (s/defschema OrderStatus
@@ -230,8 +239,8 @@ E os interceptors de rota `auth/require-customer`, `auth/require-order-owner` (n
 ### 6.1. Infraestrutura (`docker-compose.yml`)
 Adicionar criação do tópico **`ORDERS`** (em uppercase) no serviço `kafka-setup`, ao lado de `CUSTOMERS` e `TEST-TOPIC-001`.
 
-### 6.2. Produtor (`service.ports.producer/order-requested`)
-- Disparado **somente** quando `POST /orders/:id/finalize` conclui a transição para `:order.status/requested` no Datomic.
+### 6.2. Produtor (`service.ports.producer/order-created` e `order-requested`)
+- Disparado ao criar (`POST /orders`, status `:order.status/created`) e ao finalizar (`POST /orders/:id/finalize`, status `:order.status/requested`).
 - **Tópico:** `"ORDERS"`
 - **Key:** `(str (:order/id order))`
 - **Value:**
@@ -239,7 +248,6 @@ Adicionar criação do tópico **`ORDERS`** (em uppercase) no serviço `kafka-se
   {:order/id     (:order/id order)
    :order/status (:order/status order)}
   ```
-  (ex.: `{:order/id #uuid "...", :order/status :order.status/requested}`).
 
 ### 6.3. Consumidor (`service.system.components.kafka-consumer` + `service.ports.consumer`)
 - **Namespace `service.ports.consumer`:**
