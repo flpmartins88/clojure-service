@@ -4,7 +4,8 @@
             [service.system.interceptors.content :as interceptors.content]
             [service.system.interceptors.datomic :as interceptors.datomic]
             [service.system.interceptors.error :as interceptors.error]
-            [service.system.interceptors.kafka-producer :as interceptors.kafka-producer]))
+            [service.system.interceptors.kafka-producer :as interceptors.kafka-producer]
+            [service.system.interceptors.logging :as interceptors.logging]))
 
 ; Here, I create an interceptor to add it to interceptors list in pedestal
 ; :common will hold all common interceptors to this project
@@ -14,7 +15,8 @@
 
   (start
     [component]
-    (assoc component :common [interceptors.content/coerce-body
+    (assoc component :common [interceptors.logging/route-log-interceptor
+                              interceptors.content/coerce-body
                               interceptors.content/negotiate-content
                               interceptors.error/error-interceptor
                               (http.body-params/body-params)
