@@ -7,13 +7,15 @@
   {:bad-request       400
    :invalid-input     400
    :schema.core/error 400
+   :unauthorized      401
+   :forbidden         403
    :not-found         404
    :conflict          409})
 
-(defn- unwrap-exception [ex]
+(defn ^:private unwrap-exception [ex]
   (or (:exception (ex-data ex)) ex))
 
-(defn- error-response [ex]
+(defn ^:private error-response [ex]
   (let [real-ex (unwrap-exception ex)]
     (if (instance? ExceptionInfo real-ex)
       (let [data       (ex-data real-ex)

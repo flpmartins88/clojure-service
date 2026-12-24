@@ -14,16 +14,22 @@ O arquivo do docker-compose tem tudo o que é preciso do kafka para rodar
 
     docker-compose up -d kafka-broker
 
-Para criar os tópicos (`CUSTOMERS` e `TEST-TOPIC-001`):
+Para criar os tópicos (`CUSTOMERS`, `ORDERS` e `TEST-TOPIC-001`):
 
     docker-compose up kafka-setup
 
 ## API HTTP
 
-Os endpoints respeitam os headers `Content-Type` (entrada) e `Accept` (saída), suportando `application/json` (padrão) e `application/edn`.
+Os endpoints respeitam os headers `Content-Type` (entrada) e `Accept` (saída), suportando `application/edn` (padrão) e `application/json`, com respostas convertidas para o formato wire via adapters (`internal->wire`).
+
+Produtor e consumidor Kafka são configurados de forma declarativa em `service.ports.producer/settings` e `service.ports.consumer/settings` (`:topic-str`, `:schema`, `:content-type` padrão `:edn` com suporte a `:json`, e `:handler-fn` no consumidor).
+
+Rotas de `/orders` exigem o header `customer-id: <uuid>` identificando um customer cadastrado.
 
 Erros lançados como `ExceptionInfo` com `:type` no `ex-data` são tratados pelo interceptor global:
 - `:bad-request`, `:invalid-input`, `:schema.core/error` → `400`
+- `:unauthorized` → `401`
+- `:forbidden` → `403`
 - `:not-found` → `404`
 - `:conflict` → `409`
 - Demais erros → `500`

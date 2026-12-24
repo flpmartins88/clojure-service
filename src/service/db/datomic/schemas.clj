@@ -39,4 +39,9 @@
     :db/unique      :db.unique/identity}
    {:db/ident       :order/customer
     :db/valueType   :db.type/ref
-    :db/cardinality :db.cardinality/one}])
+    :db/cardinality :db.cardinality/one}
+   {:db/ident       :order/status
+    :db/valueType   :db.type/ref
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :order.status/created}
+   {:db/ident :order.status/requested}])

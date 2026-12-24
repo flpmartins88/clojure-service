@@ -5,18 +5,18 @@
   (:import (java.util UUID)))
 
 (def supported-types
-  ["application/json" "application/edn"])
+  ["application/edn" "application/json"])
 
 (def negotiate-content
   (content-negotiation/negotiate-content supported-types))
 
-(defn- json-value-fn [_k v]
+(defn ^:private json-value-fn [_k v]
   (cond
     (instance? UUID v) (str v)
     (keyword? v)       (name v)
     :else              v))
 
-(defn- encode-body [content-type body]
+(defn ^:private encode-body [content-type body]
   (case content-type
     "application/json" (json/write-str body :value-fn json-value-fn)
     "application/edn"  (pr-str body)
@@ -28,7 +28,9 @@
      :leave (fn [context]
               (let [response     (:response context)
                     body         (:body response)
-                    content-type (get-in context [:request :accept :field])
+                    accept-hdr   (get-in context [:request :headers "accept"])
+                    content-type (or (get-in context [:request :accept :field])
+                                     (when (nil? accept-hdr) (first supported-types)))
                     already-set? (get-in response [:headers "Content-Type"])]
                 (if (and response
                          (some? body)

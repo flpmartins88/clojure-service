@@ -1,23 +1,22 @@
 (ns service.system-test
   (:require [clojure.data.json :as json]
+            [clojure.edn :as edn]
             [clojure.test :refer :all]
+            [io.pedestal.test :refer [response-for]]
             [schema.test]
             [service.helpers.commons :refer :all]
             [service.routes]))
 
 (schema.test/deftest status-test
   (with-system [sut (new-test-system)]
-    (testing "When send a request to get status"
+    (testing "When send a request to get status with no Accept header, defaults to application/edn"
+      (let [{:keys [status headers body]} (response-for (service-fn sut) :get (url-for :status-route))]
+        (is (= 200 status))
+        (is (= "application/edn" (get headers "Content-Type")))
+        (is (= "OK" (edn/read-string body)))))
+
+    (testing "When send a request to get status with Accept application/json"
       (let [{:keys [status headers body]} (request! :get (url-for :status-route) sut)]
-        (testing "Then the result"
-          (testing "status code should be 200"
-            (is (= 200 status)))
-
-          (testing "Content-Type header should be application/json"
-            (is (= "application/json" (get headers "Content-Type"))))
-
-          (testing "body should be OK"
-            (is (= "OK" (json/read-str body)))))))))
-
-(comment
-  (status-test))
+        (is (= 200 status))
+        (is (= "application/json" (get headers "Content-Type")))
+        (is (= "OK" (json/read-str body)))))))

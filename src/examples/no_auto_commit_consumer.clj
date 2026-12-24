@@ -14,7 +14,7 @@
    ConsumerConfig/ENABLE_AUTO_COMMIT_CONFIG       false
    ConsumerConfig/MAX_POLL_RECORDS_CONFIG         "1"})
 
-(defn- consume-record
+(defn ^:private consume-record
   "Consome o evento do kafka. Deve retornar boolean se teve sucesso ou não"
   [record]
   (println "Consumed event:" (.value record)
@@ -34,7 +34,7 @@
    (Thread/sleep 1000)                                      ; Segundo a doc, esse tempo deve ser menor que o tempo de poll para não causar um rebalanceamento
    (.seek consumer (TopicPartition. topic partition) lastOffset)))
 
-(defn- process-batch! [consumer records]
+(defn ^:private process-batch! [consumer records]
   (loop [remaining records]
     (when-let [record (first remaining)]
       (if (consume-record record)

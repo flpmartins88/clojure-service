@@ -1,9 +1,25 @@
 (ns service.schema.order
   (:require [schema.core :as s]
-            [service.schema.item :as schema.item]
-            [service.schema.customer :as schema.customer]))
+            [service.schema.item :as schema.item]))
 
-(def order-skeleton #:order{:customer schema.customer/Customer
-                            :items    [schema.item/Item]})
+(def status-created
+  :order.status/created)
 
-(s/defschema Order order-skeleton)
+(def status-requested
+  :order.status/requested)
+
+(def order-status
+  #{status-created
+    status-requested})
+
+(s/defschema OrderStatus
+  (apply s/enum order-status))
+
+(def order-skeleton
+  #:order{:id       s/Uuid
+          :customer s/Uuid
+          :status   OrderStatus
+          :items    [schema.item/Item]})
+
+(s/defschema Order
+  order-skeleton)
