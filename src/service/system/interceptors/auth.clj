@@ -2,7 +2,8 @@
   (:require [clojure.string :as str]
             [datomic.client.api :as d]
             [io.pedestal.interceptor :as interceptor]
-            [service.db.datomic.customer :as datomic.customer]))
+            [service.db.datomic.customer :as datomic.customer]
+            [service.db.datomic.order :as datomic.order]))
 
 (def require-customer
   (interceptor/interceptor
@@ -40,3 +41,20 @@
                                    :owner-id    owner-id
                                    :resource-id resource-id})))
                 context))}))
+
+(defn ^:private extract-order-id
+  [context]
+  (get-in context [:request :order-id]))
+
+(defn ^:private extract-customer-id
+  [context]
+  (get-in context [:request :customer :id]))
+
+(defn ^:private order-owner?
+  [owner-id resource-id db]
+  (some? (datomic.order/find-by-customer-id-and-order-id owner-id resource-id db)))
+
+(def require-order-owner
+  (require-owner extract-order-id
+                 extract-customer-id
+                 order-owner?))

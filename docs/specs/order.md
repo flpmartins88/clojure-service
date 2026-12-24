@@ -179,15 +179,15 @@ O adapter `service.adapters.item/wire->new-item` permanece simples e puro, conve
 Todas as rotas utilizam os interceptors globais já existentes:
 `route-log-interceptor` → `coerce-body` → `negotiate-content` → `error-interceptor` → `body-params` → `db-interceptor` → `kafka-producer-interceptor`.
 
-E os interceptors de rota `auth/require-customer`, `auth/require-order-owner` (nas rotas com `:id`) e `validate-body` (em `POST /orders/:id/items`).
+E os interceptors de rota `auth/require-customer`, `(schema/coerce-path-param :id :order-id s/Uuid)`, `auth/require-order-owner` (nas rotas com `:id`) e `(schema/validate-body wire.item/NewItem)` (em `POST /orders/:id/items`).
 
 | Método | Rota | Interceptors extras | Request Body | Sucesso | Erros possíveis |
 |---|---|---|---|---|---|
-| `POST` | `/orders` | `require-customer` | *(vazio)* | `201` — `Order` (`status: creating`, `items: []`) | `400`, `401`, `406` |
+| `POST` | `/orders` | `require-customer` | *(vazio)* | `201` — `Order` (`status: created`, `items: []`) | `400`, `401`, `406` |
 | `GET` | `/orders` | `require-customer` | — | `200` — `[Order]` (somente do customer) | `400`, `401`, `406` |
-| `GET` | `/orders/:id` | `require-customer`, `require-order-owner` | — | `200` — `Order` | `400`, `401`, `403`, `404`, `406` |
-| `POST` | `/orders/:id/items` | `require-customer`, `require-order-owner`, `(validate-body wire.item/NewItem)` | `{:name :quantity :price}` | `201` — `Item` criado | `400`, `401`, `403`, `404`, `406`, `409` |
-| `POST` | `/orders/:id/finalize` | `require-customer`, `require-order-owner` | *(vazio)* | `200` — `Order` (`status: requested`) | `400`, `401`, `403`, `404`, `406`, `409` |
+| `GET` | `/orders/:id` | `require-customer`, `(coerce-path-param :id :order-id s/Uuid)`, `require-order-owner` | — | `200` — `Order` | `400`, `401`, `403`, `406` |
+| `POST` | `/orders/:id/items` | `require-customer`, `(coerce-path-param :id :order-id s/Uuid)`, `require-order-owner`, `(validate-body wire.item/NewItem)` | `{:name :quantity :price}` | `201` — `Item` criado | `400`, `401`, `403`, `406`, `409` |
+| `POST` | `/orders/:id/finalize` | `require-customer`, `(coerce-path-param :id :order-id s/Uuid)`, `require-order-owner` | *(vazio)* | `200` — `Order` (`status: requested`) | `400`, `401`, `403`, `406`, `409` |
 
 ### Exemplos de payload
 

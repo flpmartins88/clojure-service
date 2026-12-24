@@ -131,7 +131,7 @@
                                                       :headers {"Accept" "application/json"})]
           (is (= 400 status))
           (is (= "application/json" (get headers "Content-Type")))
-          (is (match? {:type "bad-request" :message "Invalid customer id"}
+          (is (match? {:type "bad-request" :message "Invalid path param id"}
                       (json/read-str body :key-fn keyword)))))
 
       (testing "When send a request for a non-existent customer"
