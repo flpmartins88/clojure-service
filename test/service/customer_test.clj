@@ -27,8 +27,8 @@
           (testing "Content-Type header should be application/edn"
             (is (= "application/edn" (get headers "Content-Type"))))
 
-          (testing "body should be OK"
-            (is (match? #:customer{:id uuid?, :name "Felipe", :type :customer.type/person}
+          (testing "body should be in wire format"
+            (is (match? {:id uuid?, :name "Felipe", :type "person"}
                         (edn/read-string body)))))))
 
     (testing "When send a JSON request with Accept application/json"
@@ -54,19 +54,19 @@
                                                     :body (pr-str {:name "Ana" :type "person"}))]
         (is (= 201 status))
         (is (= "application/edn" (get headers "Content-Type")))
-        (is (match? #:customer{:id uuid?, :name "Ana", :type :customer.type/person}
+        (is (match? {:id uuid?, :name "Ana", :type "person"}
                     (edn/read-string body)))))
 
-    (testing "Published Kafka events should match the 3 created customers"
+    (testing "Published Kafka events should match the 3 created customers in wire format"
       (is (match? [{:topic "CUSTOMERS"
                     :key   string?
-                    :value #:customer{:id uuid?, :name "Felipe", :type :customer.type/person}}
+                    :value {:id uuid?, :name "Felipe", :type "person"}}
                    {:topic "CUSTOMERS"
                     :key   string?
-                    :value #:customer{:id uuid?, :name "Maria", :type :customer.type/company}}
+                    :value {:id uuid?, :name "Maria", :type "company"}}
                    {:topic "CUSTOMERS"
                     :key   string?
-                    :value #:customer{:id uuid?, :name "Ana", :type :customer.type/person}}]
+                    :value {:id uuid?, :name "Ana", :type "person"}}]
                   (helpers.kafka-producer/produced-messages sut))))
 
     (testing "When send an invalid customer type"
@@ -118,8 +118,10 @@
                 (testing "Content-Type header should be application/edn"
                   (is (= "application/edn" (get headers "Content-Type"))))
 
-                (testing "body should return the customer"
-                  (is (match? customer
+                (testing "body should return the customer in wire format"
+                  (is (match? {:id   (:customer/id customer)
+                               :name "Pedro"
+                               :type "person"}
                               (edn/read-string body)))))))))
 
       (testing "When send a request with an invalid UUID"
@@ -165,11 +167,7 @@
                 (testing "Content-Type header should be application/edn"
                   (is (= "application/edn" (get headers "Content-Type"))))
 
-                (testing "body should be OK"
-                  (is (match? (matchers/in-any-order [customer-1 customer-2])
+                (testing "body should be in wire format"
+                  (is (match? (matchers/in-any-order [{:id (:customer/id customer-1) :name "João" :type "person"}
+                                                      {:id (:customer/id customer-2) :name "Maria" :type "person"}])
                               (edn/read-string body))))))))))))
-
-(comment
-  (create-customer-test)
-  (get-customers-test)
-  (get-customer-by-id))

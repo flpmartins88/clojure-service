@@ -16,3 +16,19 @@
                   result))
       (is (instance? java.math.BigInteger (:item/quantity result)))
       (is (instance? BigDecimal (:item/price result))))))
+
+(schema.test/deftest internal->wire-test
+  (testing "Converts internal Item to wire format"
+    (let [item-id  (random-uuid)
+          order-id (random-uuid)
+          item     #:item{:id       item-id
+                          :order    order-id
+                          :name     "Mouse"
+                          :quantity (biginteger 1)
+                          :price    120.50M}]
+      (is (= {:id       item-id
+              :order    order-id
+              :name     "Mouse"
+              :quantity (biginteger 1)
+              :price    120.50M}
+             (adapters.item/internal->wire item))))))

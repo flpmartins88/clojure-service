@@ -1,6 +1,8 @@
 (ns service.system
   (:require [com.stuartsierra.component :as component]
             [io.pedestal.http :as http]
+            [service.ports.producer :as producer]
+            [service.ports.consumer :as consumer]
             [service.system.components.pedestal :as components.pedestal]
             [service.system.components.datomic :as components.datomic]
             [service.system.components.interceptors :as components.interceptors]
@@ -24,8 +26,8 @@
                        ::http/port   8890
                        ::http/join?  false}
 
-    :kafka-producer   (components.kafka-producer/new-kafka-producer)
-    :kafka-consumer   (component/using (components.kafka-consumer/new-kafka-consumer) [:environment])
+    :kafka-producer   (components.kafka-producer/new-kafka-producer producer/settings)
+    :kafka-consumer   (component/using (components.kafka-consumer/new-kafka-consumer consumer/settings) [:environment])
 
     :pedestal         (component/using (components.pedestal/new-pedestal) [:service-map :interceptors])
     :datomic          (component/using (components.datomic/new-datomic) [:environment :database-schemas])

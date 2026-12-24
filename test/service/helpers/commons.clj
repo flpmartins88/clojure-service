@@ -1,13 +1,14 @@
 (ns service.helpers.commons
-  (:require [io.pedestal.http.route :as route]
-            [com.stuartsierra.component :as component]
+  (:require [com.stuartsierra.component :as component]
             [datomic.client.api :as d]
             [io.pedestal.http :as http]
+            [io.pedestal.http.route :as route]
             [io.pedestal.test :refer [response-for]]
+            [service.helpers.kafka-producer :as helpers.kafka-producer]
+            [service.ports.producer :as ports.producer]
             [service.routes]
             [service.system]
-            [service.system.components.datomic :as components.datomic]
-            [service.helpers.kafka-producer :as helpers.kafka-producer]))
+            [service.system.components.datomic :as components.datomic]))
 
 (def url-for (route/url-for-routes
                (route/expand-routes service.routes/routes)))
@@ -19,7 +20,7 @@
 (defn new-test-system
   []
   (assoc (service.system/new-system :test)
-         :kafka-producer (helpers.kafka-producer/new-mock-kafka-producer)))
+         :kafka-producer (helpers.kafka-producer/new-mock-kafka-producer ports.producer/settings)))
 
 (defmacro with-system
   [[bound-var binding-expr] & body]

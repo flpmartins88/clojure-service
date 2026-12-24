@@ -1,9 +1,11 @@
 (ns service.system.components.kafka-producer
-  (:require [com.stuartsierra.component :as component]
+  (:require [clojure.data.json :as json]
+            [com.stuartsierra.component :as component]
+            [schema.core :as s]
             [service.system.protocols.kafka-producer :as protocols.kafka-producer])
-  (:import (org.apache.kafka.clients.producer ProducerConfig Callback ProducerRecord)
-           (org.apache.kafka.common.serialization StringSerializer)
-           (java.util Map)))
+  (:import (java.util Map UUID)
+           (org.apache.kafka.clients.producer Callback ProducerConfig ProducerRecord)
+           (org.apache.kafka.common.serialization StringSerializer)))
 
 (def producer-configs
   {ProducerConfig/BOOTSTRAP_SERVERS_CONFIG      "localhost:9092"
@@ -19,8 +21,31 @@
                   :partition (.partition metadata)
                   :offset    (.offset metadata)})))))
 
+(defn ^:private json-value-fn [_k v]
+  (cond
+    (instance? UUID v) (str v)
+    (keyword? v)       (name v)
+    :else              v))
+
+(defn serialize-payload
+  [topic-settings topic value]
+  (if-let [{:keys [topic-str schema content-type]
+            :or   {content-type :edn}} (get topic-settings topic)]
+    (do
+      (s/validate schema value)
+      (let [payload (case content-type
+                      :edn  (pr-str value)
+                      :json (json/write-str value :value-fn json-value-fn)
+                      (throw (ex-info (str "Unsupported Kafka content-type: " content-type)
+                                      {:topic        topic
+                                       :content-type content-type})))]
+        {:topic-str topic-str
+         :payload   payload}))
+    (throw (ex-info (str "Unknown Kafka topic setting: " topic)
+                    {:topic topic}))))
+
 (defrecord KafkaProducer
-  [producer]
+  [producer topic-settings]
   component/Lifecycle
   (start [this]
     (if producer
@@ -35,9 +60,10 @@
 
   protocols.kafka-producer/KafkaProducer
   (produce! [this topic key value]
-    (let [record (ProducerRecord. topic (str key) (str value))]
+    (let [{:keys [topic-str payload]} (serialize-payload topic-settings topic value)
+          record                      (ProducerRecord. topic-str (str key) payload)]
       (.send (:producer this) record callback))))
 
 (defn new-kafka-producer
-  []
-  (map->KafkaProducer {}))
+  [topic-settings]
+  (map->KafkaProducer {:topic-settings topic-settings}))

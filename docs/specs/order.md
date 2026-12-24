@@ -239,33 +239,23 @@ E os interceptors de rota `auth/require-customer`, `(schema/coerce-path-param :i
 ### 6.1. Infraestrutura (`docker-compose.yml`)
 Adicionar criação do tópico **`ORDERS`** (em uppercase) no serviço `kafka-setup`, ao lado de `CUSTOMERS` e `TEST-TOPIC-001`.
 
-### 6.2. Produtor (`service.ports.producer/order-created` e `order-requested`)
-- Disparado ao criar (`POST /orders`, status `:order.status/created`) e ao finalizar (`POST /orders/:id/finalize`, status `:order.status/requested`).
-- **Tópico:** `"ORDERS"`
+### 6.2. Produtor (`service.ports.producer/settings`, `order-created` e `order-requested`)
+- Configurado declarativamente em `service.ports.producer/settings` (`:topic-str`, `:schema`, `:content-type` padrão `:edn` com suporte a `:json`).
+- Disparado ao criar (`POST /orders`, status `:created`) e ao finalizar (`POST /orders/:id/finalize`, status `:requested`).
+- **Tópico lógico:** `:orders` → `"ORDERS"`
 - **Key:** `(str (:order/id order))`
-- **Value:**
+- **Value (`wire.order/OrderEvent`):**
   ```clojure
-  {:order/id     (:order/id order)
-   :order/status (:order/status order)}
+  {:id     (:order/id order)
+   :status :created} ;; ou :requested
   ```
 
 ### 6.3. Consumidor (`service.system.components.kafka-consumer` + `service.ports.consumer`)
-- **Namespace `service.ports.consumer`:**
-  - Função pura/isolada `handle-order-event!`:
-    - Recebe o evento desserializado (mapa Clojure lido via `clojure.edn/read-string`, alinhado com `(str value)` do `KafkaProducer` atual).
-    - Quando `(= (:order/status event) :order.status/requested)`, registra via `io.pedestal.log/info`:
-      ```clojure
-      (log/info :event        :order-requested-consumed
-                :order/id     (:order/id event)
-                :order/status (:order/status event))
-      ```
-    - Eventos com outros status (ou malformados) são ignorados com log de `warn` sem derrubar o loop do consumidor.
-- **Namespace `service.system.components.kafka-consumer`:**
-  - Implementa `component/Lifecycle` com `start`/`stop` idempotentes e seguros:
-    - Assina o tópico `"ORDERS"` (`bootstrap.servers` `"localhost:9092"`, `group.id` `"orders-service-consumer"`).
-    - Roda loop de polling em thread daemon dedicada usando `AtomicBoolean` para shutdown limpo e `(.wakeup consumer)` no `stop`.
-    - No ambiente `:test`, não inicia conexão com broker Kafka real (retorna o componente sem subir thread).
-  - Registrado em `service.system/new-system` como `:kafka-consumer` (dependendo de `:environment`).
+- Configurado declarativamente em `service.ports.consumer/settings` (`:topic-str`, `:schema`, `:content-type` padrão `:edn` com suporte a `:json`, `:handler-fn`).
+- Um thread pool dedicado sobe um consumer/poll loop por tópico configurado.
+- Cada mensagem é parseada (`:edn` ou `:json`), coagida/validada contra `:schema` (`wire.order/OrderEvent`) e entregue ao `:handler-fn` (`service.ports.consumer/handle-order-event!`).
+- Quando `(= status :requested)`, registra `:order-requested-consumed` via `io.pedestal.log/info`.
+- No ambiente `:test`, não inicia conexão com broker Kafka real.
 
 ### 6.4. Estratégia de Testes
 - **Integração HTTP + Datomic + `MockKafkaProducer`:**

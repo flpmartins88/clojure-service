@@ -36,16 +36,16 @@
                 parsed (edn/read-string body)]
             (is (= 201 status))
             (is (= "application/edn" (get headers "Content-Type")))
-            (is (match? #:order{:id       uuid?
-                                :customer (:customer/id customer-a)
-                                :status   :order.status/created
-                                :items    []}
+            (is (match? {:id       uuid?
+                         :customer (:customer/id customer-a)
+                         :status   :created
+                         :items    []}
                         parsed))
-            (reset! order-id (:order/id parsed))
+            (reset! order-id (:id parsed))
             (is (match? [{:topic "ORDERS"
                           :key   (str @order-id)
-                          :value {:order/id     @order-id
-                                  :order/status :order.status/created}}]
+                          :value {:id     @order-id
+                                  :status :created}}]
                         (helpers.kafka-producer/produced-messages sut)))))
 
         (testing "Cannot finalize an empty order"
@@ -98,11 +98,11 @@
                                                         :body (pr-str {:name "Mouse" :quantity 1 :price 120.0}))]
             (is (= 201 status))
             (is (= "application/edn" (get headers "Content-Type")))
-            (is (match? #:item{:id       uuid?
-                               :order    @order-id
-                               :name     "Mouse"
-                               :quantity 1N
-                               :price    120.0M}
+            (is (match? {:id       uuid?
+                         :order    @order-id
+                         :name     "Mouse"
+                         :quantity 1N
+                         :price    120.0M}
                         (edn/read-string body)))))
 
         (testing "Listing orders isolates customers"
@@ -141,19 +141,19 @@
                                                 :headers (assoc headers-a "Accept" "application/edn"))
                 parsed (edn/read-string body)]
             (is (= 200 status))
-            (is (match? #:order{:id       @order-id
-                                :customer (:customer/id customer-a)
-                                :status   :order.status/requested
-                                :items    [map? map?]}
+            (is (match? {:id       @order-id
+                         :customer (:customer/id customer-a)
+                         :status   :requested
+                         :items    [map? map?]}
                         parsed))
             (is (match? [{:topic "ORDERS"
                           :key   (str @order-id)
-                          :value {:order/id     @order-id
-                                  :order/status :order.status/created}}
+                          :value {:id     @order-id
+                                  :status :created}}
                          {:topic "ORDERS"
                           :key   (str @order-id)
-                          :value {:order/id     @order-id
-                                  :order/status :order.status/requested}}]
+                          :value {:id     @order-id
+                                  :status :requested}}]
                         (helpers.kafka-producer/produced-messages sut)))))
 
         (testing "Cannot add items or finalize again once requested"

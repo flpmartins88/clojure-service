@@ -2,6 +2,7 @@
   (:require [schema.core :as s]
             [service.adapters.customer :as adapters.customer]
             [service.adapters.item :as adapters.item]
+            [service.adapters.order :as adapters.order]
             [service.controllers.customer :as controllers.customer]
             [service.controllers.order :as controllers.order]
             [service.system.interceptors.auth :as interceptors.auth]
@@ -20,36 +21,42 @@
   {:status 201
    :body   (-> payload
                adapters.customer/wire->new-customer
-               (controllers.customer/add! {:datomic datomic :producer producer}))})
+               (controllers.customer/add! {:datomic datomic :producer producer})
+               adapters.customer/internal->wire)})
 
 (defn customer-by-id!
   [{customer-id        :customer-id
     {datomic :datomic} :components}]
   {:status 200
-   :body   (controllers.customer/find-by-id! customer-id {:datomic datomic})})
+   :body   (-> (controllers.customer/find-by-id! customer-id {:datomic datomic})
+               adapters.customer/internal->wire)})
 
 (defn all-customers!
   [{{datomic :datomic} :components}]
   {:status 200
-   :body   (controllers.customer/find-all {:datomic datomic})})
+   :body   (->> (controllers.customer/find-all {:datomic datomic})
+                (mapv adapters.customer/internal->wire))})
 
 (defn create-order!
   [{{customer-id :id}          :customer
     {:keys [datomic producer]} :components}]
   {:status 201
-   :body   (controllers.order/create! customer-id {:datomic datomic :producer producer})})
+   :body   (-> (controllers.order/create! customer-id {:datomic datomic :producer producer})
+               adapters.order/internal->wire)})
 
 (defn all-orders!
-  [{{customer-id :id} :customer
+  [{{customer-id :id}  :customer
     {datomic :datomic} :components}]
   {:status 200
-   :body   (controllers.order/find-all-by-customer customer-id {:datomic datomic})})
+   :body   (->> (controllers.order/find-all-by-customer customer-id {:datomic datomic})
+                (mapv adapters.order/internal->wire))})
 
 (defn order-by-id!
   [{order-id           :order-id
     {datomic :datomic} :components}]
   {:status 200
-   :body   (controllers.order/find-by-id! order-id {:datomic datomic})})
+   :body   (-> (controllers.order/find-by-id! order-id {:datomic datomic})
+               adapters.order/internal->wire)})
 
 (defn add-order-item!
   [{order-id           :order-id
@@ -57,13 +64,15 @@
     {datomic :datomic} :components}]
   (let [new-item (adapters.item/wire->new-item payload order-id)]
     {:status 201
-     :body   (controllers.order/add-item! order-id new-item {:datomic datomic})}))
+     :body   (-> (controllers.order/add-item! order-id new-item {:datomic datomic})
+                 adapters.item/internal->wire)}))
 
 (defn finalize-order!
   [{order-id                   :order-id
     {:keys [datomic producer]} :components}]
   {:status 200
-   :body   (controllers.order/finalize! order-id {:datomic datomic :producer producer})})
+   :body   (-> (controllers.order/finalize! order-id {:datomic datomic :producer producer})
+               adapters.order/internal->wire)})
 
 (def customer-routes
   #{["/customers"

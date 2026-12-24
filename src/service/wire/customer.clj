@@ -6,7 +6,12 @@
 
 (s/defschema CustomerType (apply s/enum customer-type))
 
-(def new-customer-skeleton {:name s/Str
-                            :type CustomerType})
+(def new-customer-skeleton
+  {:name s/Str
+   :type CustomerType})
+
+(def customer-skeleton
+  (assoc new-customer-skeleton :id s/Uuid))
 
 (s/defschema NewCustomer new-customer-skeleton)
+(s/defschema Customer customer-skeleton)
