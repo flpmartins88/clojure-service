@@ -29,7 +29,7 @@
         (assoc component :client client))))
 
   (stop [component]
-    (when (test? environment)
+    (when (and client (test? environment))
       (d/delete-database client db-params))
     (assoc component :client nil))
 

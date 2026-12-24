@@ -19,10 +19,9 @@
 
 (defn consume []
   (with-open [consumer (KafkaConsumer. ^Map consumer-configs)]
-    (.subscribe consumer ["test-topic-001"])
+    (.subscribe consumer ["TEST-TOPIC-001"])
     (loop [records []]
-      (if (not (empty? records))
-        (apply consumer-record records))
+      (run! consumer-record records)
       (recur (seq (.poll consumer (Duration/ofSeconds 1)))))))
 
 (defn -main [& _args]

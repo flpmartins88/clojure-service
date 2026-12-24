@@ -1,7 +1,7 @@
 (ns examples.simple-producer
   (:import (org.apache.kafka.clients.producer ProducerConfig Callback ProducerRecord KafkaProducer)
            (org.apache.kafka.common.serialization StringSerializer)
-           (java.util Properties Map)))
+           (java.util Map)))
 
 #_(def producer-properties
   (doto (Properties.)
@@ -25,7 +25,7 @@
 
 (defn produce [value]
   (with-open [producer (KafkaProducer. ^Map producer-configs)]
-    (let [record (ProducerRecord. "test-topic-001" value)]
+    (let [record (ProducerRecord. "TEST-TOPIC-001" value)]
       (.send producer record callback))))
 
 (comment

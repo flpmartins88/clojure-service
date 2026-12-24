@@ -1,6 +1,5 @@
 (ns service.system
   (:require [com.stuartsierra.component :as component]
-            [com.stuartsierra.component.repl :refer [reset set-init start stop system]]
             [io.pedestal.http :as http]
             [service.system.components.pedestal :as components.pedestal]
             [service.system.components.datomic :as components.datomic]
@@ -26,7 +25,7 @@
 
     :kafka-producer   (components.kafka-producer/new-kafka-producer)
 
-    :pedestal         (component/using (components.pedestal/new-pedestal env) [:service-map :interceptors])
+    :pedestal         (component/using (components.pedestal/new-pedestal) [:service-map :interceptors])
     :datomic          (component/using (components.datomic/new-datomic) [:environment :database-schemas])
 
     :interceptors     (component/using (components.interceptors/new-interceptors) [:datomic :kafka-producer])

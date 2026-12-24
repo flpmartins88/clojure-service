@@ -2,8 +2,7 @@
   (:require [schema.core :as s]
             [service.schema.customer :as schema.customer]
             [service.system.protocols.kafka-producer :as protocols.kafka-producer]
-            [service.system.types :as types]
-            [service.commons :refer [spy]]))
+            [service.system.types :as types]))
 
 (s/defn customer-created
   [customer :- schema.customer/Customer

@@ -2,9 +2,11 @@
   (:require [schema.core :as s]))
 
 (def item-skeleton
-  #:item{:name     s/Str
+  #:item{:id       s/Uuid
+         :order    s/Uuid
+         :name     s/Str
          :quantity s/Int
-         :amount   s/Int})
+         :price    BigDecimal})
 
 (s/defschema Item
   item-skeleton)
