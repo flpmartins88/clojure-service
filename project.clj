@@ -24,7 +24,7 @@
                  [io.pedestal/pedestal.jetty "1.0.0"]
                  [org.slf4j/slf4j-simple "2.0.20"]
 
-                 [org.apache.kafka/kafka-clients "3.1.0"]
+                 [org.apache.kafka/kafka-clients "4.4.0"]
                  [com.fasterxml.jackson.core/jackson-core "2.23.1"]
                  [com.fasterxml.jackson.core/jackson-databind "2.23.1"]
                  [com.fasterxml.jackson.core/jackson-annotations "2.23"]

@@ -10,13 +10,13 @@ Versão inicial baseada [nesse tutorial](http://pedestal.io/guides/pedestal-with
 O projeto usa `com.datomic/local` (`1.0.301`), disponível diretamente no Maven Central (não requer mais credenciais da Cognitect). Em desenvolvimento e testes, o armazenamento está configurado em memória (`:storage-dir :mem`).
 
 ### Kafka
-O arquivo do docker-compose tem tudo o que é preciso do kafka para rodar
+O arquivo do docker-compose sobe o Kafka em modo KRaft (sem ZooKeeper, compatível com `kafka-clients` 4.x):
 
-    docker-compose up -d kafka-broker
+    docker compose up -d kafka-broker
 
 Para criar os tópicos (`CUSTOMERS`, `ORDERS` e `TEST-TOPIC-001`):
 
-    docker-compose up kafka-setup
+    docker compose up kafka-setup
 
 ## API HTTP
 
