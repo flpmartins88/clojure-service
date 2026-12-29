@@ -1,9 +1,9 @@
 (ns service.helpers.commons
-  (:require [com.stuartsierra.component :as component]
+  (:require [clojure.string :as str]
+            [com.stuartsierra.component :as component]
             [datomic.client.api :as d]
-            [io.pedestal.http :as http]
+            [io.pedestal.connector.test :refer [response-for]]
             [io.pedestal.http.route :as route]
-            [io.pedestal.test :refer [response-for]]
             [service.helpers.kafka-producer :as helpers.kafka-producer]
             [service.ports.producer :as ports.producer]
             [service.routes]
@@ -13,9 +13,9 @@
 (def url-for (route/url-for-routes
                (route/expand-routes service.routes/routes)))
 
-(defn service-fn
+(defn connector
   [system]
-  (get-in system [:pedestal :service ::http/service-fn]))
+  (get-in system [:pedestal :service]))
 
 (defn new-test-system
   []
@@ -40,13 +40,16 @@
        ~@body)))
 
 (def default-headers
-  {"Content-Type" "application/json"
-   "Accept"       "application/json"})
+  {"content-type" "application/json"
+   "accept"       "application/json"})
+
+(defn ^:private normalize-headers [headers]
+  (update-keys headers (comp str/lower-case name)))
 
 (defn request!
   ([verb url system & {:keys [headers body]}]
-   (response-for (service-fn system)
+   (response-for (connector system)
                  verb
                  url
-                 :headers (merge default-headers headers)
+                 :headers (merge default-headers (normalize-headers headers))
                  :body body)))
