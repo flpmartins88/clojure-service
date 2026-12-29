@@ -7,7 +7,7 @@ Versão inicial baseada [nesse tutorial](http://pedestal.io/guides/pedestal-with
 ## Passos iniciais para executar o projeto:
 
 ### Datomic
-O projeto usa `com.datomic/local` (`1.0.277`), disponível diretamente no Maven Central (não requer mais credenciais da Cognitect). Em desenvolvimento e testes, o armazenamento está configurado em memória (`:storage-dir :mem`).
+O projeto usa `com.datomic/local` (`1.0.301`), disponível diretamente no Maven Central (não requer mais credenciais da Cognitect). Em desenvolvimento e testes, o armazenamento está configurado em memória (`:storage-dir :mem`).
 
 ### Kafka
 O arquivo do docker-compose tem tudo o que é preciso do kafka para rodar
