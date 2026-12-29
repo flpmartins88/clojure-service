@@ -1,18 +1,11 @@
 (ns service.system.components.pedestal
   (:require [com.stuartsierra.component :as component]
-            [io.pedestal.http :as http]))
+            [io.pedestal.connector :as conn]
+            [io.pedestal.http.jetty :as jetty]))
 
 (defn test?
   [{:keys [env]}]
   (= :test env))
-
-(defn ^:private add-interceptors
-  "Helper to add interceptors to interceptor list of pedestal
-
-  Receives a pedestal's service map with default-interceptors set and add common interceptors
-  from interceptors component"
-  [service-map interceptors]
-  (update service-map ::http/interceptors into (:common interceptors)))
 
 (defrecord Pedestal
   [service-map interceptors service]
@@ -21,16 +14,20 @@
   (start [this]
     (if service
       this
-      (cond-> service-map
-              true                      http/default-interceptors
-              true                      (add-interceptors interceptors)
-              true                      http/create-server
-              (not (test? service-map)) http/start
-              true                      ((partial assoc this :service)))))
+      (let [{:keys [port routes join?]} service-map
+            connector (-> (conn/default-connector-map port)
+                          (assoc :join? (boolean join?))
+                          (conn/with-default-interceptors)
+                          (conn/with-routes routes)
+                          (conn/with-interceptors (:common interceptors))
+                          (jetty/create-connector nil))]
+        (when-not (test? service-map)
+          (conn/start! connector))
+        (assoc this :service connector))))
 
   (stop [this]
     (when (and service (not (test? service-map)))
-      (http/stop service))
+      (conn/stop! service))
     (assoc this :service nil)))
 
 (defn new-pedestal

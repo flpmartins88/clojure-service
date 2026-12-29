@@ -9,31 +9,36 @@
   ;                                       :password :env}]]
 
   :main service.core
-  :dependencies [[org.clojure/clojure "1.11.1"]
-                 [org.clojure/data.json "2.5.0"]
+  :managed-dependencies [[org.clojure/core.async "1.9.865"]
+                         [org.clojure/tools.analyzer.jvm "1.3.3"]
+                         [org.clojure/tools.analyzer "1.2.0"]
+                         [org.clojure/core.memoize "1.1.266"]
+                         [org.clojure/core.cache "1.1.234"]
+                         [org.clojure/data.priority-map "1.2.0"]
+                         [org.clojure/tools.reader "1.6.0"]
+                         [org.ow2.asm/asm "9.10"]
+                         [commons-io "2.21.0"]
+                         [commons-logging "1.2"]
+                         [commons-codec "1.22.0"]
+                         [com.fasterxml.jackson.core/jackson-core "2.23.1"]
+                         [com.fasterxml.jackson.core/jackson-databind "2.23.1"]
+                         [com.fasterxml.jackson.core/jackson-annotations "2.23"]
+                         [com.fasterxml.jackson.dataformat/jackson-dataformat-cbor "2.23.1"]]
+  :dependencies [[org.clojure/clojure "1.12.8"]
+                 [org.clojure/data.json "2.5.2"]
 
-                 [com.datomic/local "1.0.277"]
+                 [com.datomic/local "1.0.301"]
 
-                 [prismatic/schema "1.2.0"]
+                 [prismatic/schema "1.4.2"]
 
-                 [com.stuartsierra/component "1.1.0"]
+                 [com.stuartsierra/component "1.2.0"]
                  [com.stuartsierra/component.repl "1.0.0"]
 
-                 [io.pedestal/pedestal.service "0.5.10"]
-                 [io.pedestal/pedestal.route "0.5.10"]
-                 [io.pedestal/pedestal.jetty "0.5.10"]
-                 [org.eclipse.jetty/jetty-http "9.4.44.v20210927"]
-                 [org.eclipse.jetty/jetty-io "9.4.44.v20210927"]
-                 [org.eclipse.jetty/jetty-util "9.4.44.v20210927"]
-                 [org.eclipse.jetty/jetty-security "9.4.44.v20210927"]
-                 [org.eclipse.jetty.http2/http2-common "9.4.44.v20210927"]
-                 [org.eclipse.jetty.http2/http2-hpack "9.4.44.v20210927"]
-                 [org.eclipse.jetty.websocket/websocket-common "9.4.44.v20210927"]
-                 [org.eclipse.jetty.websocket/websocket-client "9.4.44.v20210927"]
-                 [org.eclipse.jetty/jetty-client "9.4.44.v20210927"]
-                 [org.slf4j/slf4j-simple "1.7.36"]
+                 [io.pedestal/pedestal.service "1.0.0"]
+                 [io.pedestal/pedestal.route "1.0.0"]
+                 [io.pedestal/pedestal.jetty "1.0.0"]
+                 [org.slf4j/slf4j-simple "2.0.20"]
 
-                 [org.apache.kafka/kafka-clients "3.1.0"]
-                 [com.fasterxml.jackson.dataformat/jackson-dataformat-cbor "2.13.2"]]
-  :profiles {:dev {:dependencies [[nubank/matcher-combinators "3.5.0"]]}}
+                 [org.apache.kafka/kafka-clients "4.4.0"]]
+  :profiles {:dev {:dependencies [[nubank/matcher-combinators "3.11.1"]]}}
   :repl-options {:init-ns service.core})

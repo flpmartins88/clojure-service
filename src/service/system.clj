@@ -1,6 +1,5 @@
 (ns service.system
   (:require [com.stuartsierra.component :as component]
-            [io.pedestal.http :as http]
             [service.ports.producer :as producer]
             [service.ports.consumer :as consumer]
             [service.system.components.pedestal :as components.pedestal]
@@ -20,11 +19,10 @@
   [env]
   (component/system-map
     :environment      env
-    :service-map      {:env          env
-                       ::http/routes service.routes/routes
-                       ::http/type   :jetty
-                       ::http/port   8890
-                       ::http/join?  false}
+    :service-map      {:env    env
+                       :routes service.routes/routes
+                       :port   8890
+                       :join?  false}
 
     :kafka-producer   (components.kafka-producer/new-kafka-producer producer/settings)
     :kafka-consumer   (component/using (components.kafka-consumer/new-kafka-consumer consumer/settings) [:environment])
